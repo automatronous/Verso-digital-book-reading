@@ -48,7 +48,7 @@ export default function Library(){
  <button className="storage" onClick={()=>setModal('storage')}><Settings2/>Settings & backup</button></aside>
  <main className="library">
  <div className="top"><Icon name="Menu" action={()=>toggle(true)}><Menu/></Icon>
- <label className="search"><Search/><input aria-label="Search library" placeholder="Search by title or author" value={query} onChange={e=>search(e.target.value)}/>{query&&<Icon name="Clear" action={()=>search('')}><X/></Icon>}</label>{button}</div>
+ <label className="search"><Search/><input aria-label="Search library" placeholder={innerWidth<580?'Search':'Search by title or author'} value={query} onChange={e=>search(e.target.value)}/>{query&&<Icon name="Clear" action={()=>search('')}><X/></Icon>}</label>{button}</div>
  {view==='Notebook'?<Notebook books={shown}/>:view==='Statistics'?<Stats books={shown}/>:<>
  <div className="heading"><h1>{group?.name??view}</h1>
  {group&&<><Icon name="Rename collection" action={()=>collection(true)}><PenLine/></Icon><Icon name="Delete collection" action={async()=>{if(confirm('Delete collection? Books will be kept.')){await db.transaction('rw',db.books,db.collections,async()=>{await db.books.where('collections').equals(view).modify(b=>{b.collections=b.collections.filter(i=>i!==view)});await db.collections.delete(view)});location.assign('/')}}}><Trash2/></Icon></>}
