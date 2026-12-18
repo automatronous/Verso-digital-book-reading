@@ -1,0 +1,3 @@
+# Verso conventions
+Keep the app static, private and usable offline. Use strict TypeScript. Isolate rendering adapters from React controls and database access. Keep original files immutable and content addressed. Serialize cross-store changes and recover interrupted writes. Never trust archive paths, book HTML, URLs or restored records. Preserve sandbox and CSP, disable active content, and keep dependencies local. No DRM workarounds, telemetry or cloud integrations.
+Use original fixtures. Run type checks, lint, unit tests, production build and Playwright before release. Record evidence and gaps in PROGRESS.md. No publishing or pushing without explicit permission.
