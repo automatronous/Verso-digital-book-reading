@@ -1,5 +1,5 @@
 import { z } from "zod";
-export const brand = "Verso";
+export { brand } from "./brand";
 const color = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 export const fonts = [
   "Literata",
@@ -22,7 +22,7 @@ export const themes = {
 const n = z.number().nonnegative();
 const settings = z.object({
   font: z.enum(fonts),
-  size: n.max(80),
+  size: n.min(12).max(80),
   weight: n.max(900),
   line: n.max(4),
   letter: n.max(10),
@@ -46,8 +46,8 @@ const settings = z.object({
   mode: z.enum(["Original", "Smart Fit", "Reflow"]),
   crop: n.max(25),
   fit: z.enum(["Page", "Width", "Manual"]),
-  zoom: n.max(5),
-  rotation: n.max(270),
+  zoom: n.min(0.2).max(5),
+  rotation: n.multipleOf(90).max(270),
 });
 export type Settings = z.infer<typeof settings>;
 export const defaults: Settings = {
@@ -89,6 +89,8 @@ export const position = z.object({
   chapter: str,
   offset: n.optional(),
   section: n.optional(),
+  minutes: n.optional(),
+  chapterMinutes: n.optional(),
 });
 export type Position = z.infer<typeof position>;
 export const book = z.object({
@@ -117,7 +119,7 @@ export const mark = z.object({
   note: str,
   color,
   created: n,
-  rects: z.array(z.array(z.number())).optional(),
+  rects: z.array(z.array(z.number().min(-100).max(360)).length(5)).optional(),
 });
 export type Mark = z.infer<typeof mark>;
 export const collection = z.object({ id, name: str });
