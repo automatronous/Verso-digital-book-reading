@@ -10,7 +10,9 @@
     "test": "vitest run src",
     "e2e": "playwright test",
     "lint": "eslint src tests",
-    "format": "prettier --write src tests *.ts"
+    "format": "prettier --write src tests *.ts",
+    "predev": "node assets.mjs",
+    "prebuild": "node assets.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "5.3.1",
@@ -52,5 +54,10 @@
     "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.2",
     "wordnet-db": "3.1.14"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.6"
+    }
   }
 }
