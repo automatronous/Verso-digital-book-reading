@@ -27,7 +27,7 @@ The predev and prebuild scripts generate local dictionary, font support, OCR and
 - PDF.js renders original pages with selectable text, contents, thumbnails, text search, zoom, rotation and a bounded set of mounted canvases. Smart Fit crops an adjustable percentage from the edges. Reflow reconstructs plain paragraphs using text order, vertical gaps and font height. Always check the original. The Options menu runs local English OCR for the current page only.
 - Select text to highlight, add notes, copy, look up an English word or listen using a browser-reported local voice. Notebook exports text, JSON, Markdown or Markdown with Obsidian block references. Bookmarks can be renamed in the reader notebook.
 - Arrow keys and Page Up/Down turn pages. B creates a bookmark, F opens search, A opens appearance, Space toggles controls, and Escape shows them. Tap the central reading area to hide controls when tap navigation is enabled. Reader preferences are global unless the book-specific switch is enabled.
-- Statistics show recorded active time, goals, recent activity, completion status and per-book totals. The clock samples every ten seconds and pauses in hidden tabs or after two idle minutes. These are activity measurements, not proof of reading. EPUB remaining minutes are rough section-size estimates.
+- Statistics show recorded active time, goals, recent activity, completion status and per-book totals. The clock samples every ten seconds and pauses in hidden tabs or after two idle minutes. These are activity measurements, not proof of reading. Statistics estimates words per minute after five qualifying forward turns within paginated EPUB sections. It uses the median of samples from your library, retaining up to 30 per book. Whitespace-based word counts work best with space-separated languages. EPUB remaining minutes still use rough section sizes.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ Edit src/brand.ts for the displayed name and manifest. Replace public/icon.svg a
 
 ## Local storage and recovery
 
-Dexie v1 stores book records including progress and optional overrides, file references, covers, marks including notes, collections and preferences. Version 2 adds a collection index and session history. Original bytes are addressed by SHA-256 in an OPFS subdirectory or a single IndexedDB Blob. Duplicate entries share the original. Imports run sequentially to reduce memory pressure.
+Dexie v1 stores book records including progress and optional overrides, file references, covers, marks including notes, collections and preferences. Version 2 adds a collection index and session history. Original bytes are addressed by SHA-256 in an OPFS subdirectory or an IndexedDB Blob with an ArrayBuffer fallback when Blob storage fails with UnknownError. Duplicate entries share the original. Imports run sequentially to reduce memory pressure.
 
 Where available, Web Locks serialize import, deletion, archive operations and startup recovery across tabs. Originals are staged before committing book and cover records. Deletion commits metadata before garbage collection. On startup, unreferenced file records and orphaned OPFS hashes are collected. Keep a single tab open for destructive operations. A persistence request is a best effort. **Clearing browser storage, private browsing, eviction, or losing a device can erase the entire library.**
 
@@ -60,7 +60,7 @@ Merge imports unseen hashes, keeping local entries, their notes and local prefer
 
 Deploy the **dist** directory at the root of a dedicated HTTPS origin. For Cloudflare Pages use the Vite preset, build command `npm run build`, output directory `dist` and Node 22.23.1. Keep the generated _headers file, root-scoped sw.js, manifest, worker files and local assets. Use the Pages SPA fallback with no top-level 404.html. Check direct navigation to /Notebook and /read paths, MIME types and CSP on the deployed host before sharing. No deployment is required for localhost use.
 
-The production service worker precaches the shell, fonts, engines, dictionary and OCR resources. Allow the first installation to finish online. Updates use the normal waiting lifecycle and activate after existing tabs close. Development mode does not install this worker. Installation UI, storage persistence, speech and fullscreen vary between browsers. Modern IndexedDB, secure contexts, workers, Blob URLs, WebAssembly and compression streams are expected. Only Chromium has been exercised here.
+The production service worker precaches the shell, fonts, engines, dictionary and OCR resources. Allow the first installation to finish online. Updates use the normal waiting lifecycle and activate after existing tabs close. Development mode does not install this worker. Installation UI, storage persistence, speech and fullscreen vary between browsers. Modern IndexedDB, secure contexts, workers, Blob URLs, WebAssembly and compression streams are expected. See [the audit](AUDIT.md) for Chromium, Firefox and Playwright WebKit coverage on Fedora. Safari and iOS still need device testing.
 
 ## Verification
 
@@ -70,6 +70,9 @@ npm run lint
 npm test
 npm audit
 npx playwright install chromium --only-shell
+npx playwright install firefox webkit
+# Optional public compatibility corpus
+bash scripts/audit-books.sh
 npm run build
 npm run preview -- --host 127.0.0.1
 ```
@@ -77,16 +80,19 @@ npm run preview -- --host 127.0.0.1
 In a second terminal run the full suite against preview.
 
 ```sh
-URL=http://127.0.0.1:4173 npm run e2e
+export URL=http://127.0.0.1:4173
+npm run e2e
+LIFECYCLE=1 npx playwright test tests/lifecycle.spec.ts
+METRICS=1 npx playwright test tests/metrics.spec.ts --project=chromium
 ```
 
-Plain npm run e2e targets an existing development server at 127.0.0.1 on port 5173 and skips the production-only offline check. Tests generate original EPUB and PDF fixtures and capture screenshots under test-results. The automated accessibility scan covers the empty tablet library. It does not establish WCAG conformance.
+With URL unset, npm run e2e targets an existing development server at 127.0.0.1 on port 5173 and skips the production-only offline check. Tests generate original EPUB and PDF fixtures and capture screenshots under test-results. The automated accessibility scan covers the empty tablet library. It does not establish WCAG conformance.
 
 ## Limitations and next steps
 
 - EPUB compatibility depends on the upstream engine and sanitizer. Scripted content, embedded media, encrypted resources and external navigation are disabled. Footnote links use in-book navigation. Scrolling follows Foliate sections. Some publisher styling and malformed XHTML may fail.
 - PDF reflow is experimental and text-only. Complex columns, images, equations, annotations and table structure may be lost in that view. Use Original for visual fidelity and highlighting. PDF search returns one result per matching page and marks matching text runs. Scanned pages require manual OCR. OCR does not create a permanent searchable layer.
 - English WordNet provides definitions for base forms. Pronunciation data is unavailable. Spoken sentence highlighting is in the speech panel. Voice and password workflows need broader device testing.
-- No physical page curl, calibrated reading-speed model, DRM support or synchronization. Next priorities are testing Safari and Firefox, screen readers, fixed-layout and multilingual books, password-protected PDFs, multi-gigabyte streaming exports and low-memory hardware.
+- The optional physical effect is a short page tilt. Reduced motion disables it. The speed estimate has no human calibration. DRM and sync are unsupported. Next priorities include Safari, screen readers, multilingual books, password-protected PDFs, streaming exports and low-memory hardware.
 
-See [SECURITY.md](SECURITY.md) for limits, trust boundaries and residual risks. Runtime licence notices are generated in public/local/notices.txt and linked in Settings. Fonts are bundled via Fontsource. WordNet is distributed under the Princeton licence included in public/local/wordnet.txt. PDF.js font, colour profile and decoder notices accompany their files. OCR uses Tesseract.js and English trained data. The test fixtures are generated from original text and imagery.
+See [SECURITY.md](SECURITY.md) for limits, trust boundaries and residual risks. Runtime licence notices are generated in public/local/notices.txt and linked in Settings. Fonts are bundled via Fontsource. WordNet is distributed under the Princeton licence included in public/local/wordnet.txt. PDF.js font, colour profile and decoder notices accompany their files. OCR uses Tesseract.js and English trained data. The default fixtures use original text and imagery. Optional downloaded books retain their own licences and stay outside Git.

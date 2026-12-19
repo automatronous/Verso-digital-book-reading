@@ -1,6 +1,6 @@
 # Validation ledger
 
-## Tested milestones
+## Initial implementation milestones
 
 - [x] Inspected README-only repository and tools. Node 22.23.1, npm 10.9.8, Git 2.56.1. Reference links and decisions are in IMPLEMENTATION_PLAN.md.
 - [x] Foundation. Strict TypeScript, version 1 to 2 migration, preference persistence, Blob fallback and orphan recovery.
@@ -17,9 +17,16 @@ Single headless Chromium run on the development machine with local production pr
 
 [Library](docs/screenshots/home.png) · [Imported books](docs/screenshots/books.png) · [EPUB](docs/screenshots/reader.png) · [Mobile](docs/screenshots/mobile.png) · [PDF search](docs/screenshots/pdf.png)
 
-## Remaining release work
+## Phase 2 audit
 
-- [ ] Test real iOS Safari, Firefox, touch gestures, screen readers, low-memory hardware and installation after browser restart. Axe coverage is limited.
-- [ ] Exercise more EPUB 2, fixed layout, RTL, embedded media, complex PDF, password, local speech and backup merge fixtures. No multi-gigabyte, long-running session, crash-injection or thousands-of-books benchmark has run.
-- [ ] Review hostile archives and browser decoder resource use independently. Improve streaming exports and mixed-layout text reconstruction. See SECURITY.md and README.md for scope.
-- [ ] Optional physical page turns and a trustworthy personal reading speed estimate are absent. Remaining-time estimates use section sizes.
+See [AUDIT.md](AUDIT.md) for the browser matrix, evidence, limits and measurement protocol.
+
+- [x] Reproduced a Firefox development import failure and tested module-worker loading with an independent digest check.
+- [x] Added WebKit storage compatibility and runtime frame checks, upstream renderer fingerprints and final bundle assertions.
+- [x] Checked failure recovery for simultaneous tabs, forced transaction aborts, failed migration and staged-file interruptions. Verified service worker waiting and offline opening after update on all three Playwright engines.
+- [x] Reviewed reading screenshots. Corrected PDF spread bounds and EPUB tap coordinates. Added optional page tilt and a sample-based EPUB estimate with unit tests.
+- [x] All 11 public inputs passed smoke checks on both builds in three engines. Production passed 84 main cases and 3 additional speed checks. Development passed 84 distinct cases across runs with 3 offline cases reserved for production. See AUDIT.md for reruns.
+- [x] Measured a 100-turn run and 1,000 metadata entries in Chromium. Recorded heap retention and limits.
+- [x] Strict type checking, ESLint, 10 unit and integration tests, production build, renderer checks and npm audit passed. The build generated 257 precache entries, 19,566.52 KiB.
+- [ ] Verify real Safari, iOS, stock Firefox, screen readers, gestures, voices, password handling, RTL, footnotes and language-specific pacing.
+- [ ] Profile long sessions and many distinct covers on low-memory hardware. Exercise hard crashes, disk pressure and large backup merges. Arrange independent security review.
