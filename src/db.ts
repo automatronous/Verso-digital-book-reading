@@ -90,7 +90,8 @@ export async function stage(hash: string, data: Blob) {
 // Only collect while holding the same lock as writers. A crash leaves at most unreferenced bytes.
 export async function collect() {
   const live = new Set((await db.books.toArray()).map((b) => b.hash));
-  await db.files.filter((f) => !live.has(f.hash)).delete();
+  const hashes = await db.files.toCollection().primaryKeys();
+  await db.files.bulkDelete(hashes.filter((h) => !live.has(h)));
   const dir = await directory().catch(() => null);
   if (dir)
     for await (const key of (

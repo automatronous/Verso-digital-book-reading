@@ -4,6 +4,7 @@ import type { Mark } from "../model";
 import { db } from "../db";
 import { Choose } from "./ui";
 export const colors = ["#ffd45c", "#92d7ad", "#ff9da5", "#a7bafa"];
+const labels = ["Yellow", "Green", "Pink", "Blue"];
 export function Notes({
   marks,
   go,
@@ -36,7 +37,7 @@ export function Notes({
         <Choose
           name="Colour"
           value={color}
-          options={["All colours", ...colors]}
+          options={["All colours", ...labels]}
           onChange={filter}
         />
       </div>
@@ -45,7 +46,8 @@ export function Notes({
         .filter(
           (m) =>
             (m.text + m.note).toLowerCase().includes(q.toLowerCase()) &&
-            (color === "All colours" || m.color === color) &&
+            (color === "All colours" ||
+              m.color === colors[labels.indexOf(color)]) &&
             (chapter === "All chapters" || m.position.chapter === chapter),
         )
         .sort((a, b) => a.position.index - b.position.index)

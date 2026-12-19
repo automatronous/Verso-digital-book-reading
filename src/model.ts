@@ -42,6 +42,7 @@ const settings = z.object({
   click: z.boolean(),
   focus: z.boolean(),
   animate: z.boolean(),
+  physical: z.boolean().optional(),
   filter: z.enum(["None", "Invert", "Sepia"]),
   mode: z.enum(["Original", "Smart Fit", "Reflow"]),
   crop: n.max(25),
@@ -108,6 +109,7 @@ export const book = z.object({
   collections: z.array(id),
   pos: position.optional(),
   prefs: settings.optional(),
+  pace: z.array(n.max(650)).max(30).optional(),
   description: str.optional(),
 });
 export type Book = z.infer<typeof book>;

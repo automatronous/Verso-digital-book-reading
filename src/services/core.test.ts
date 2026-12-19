@@ -74,16 +74,14 @@ test("quota failure occurs before writing", async () => {
 });
 test("version 1 records survive opening version 2", async () => {
   const old = new Dexie("migration");
-  old
-    .version(1)
-    .stores({
-      books: "id,hash,last",
-      files: "hash",
-      covers: "id",
-      marks: "id,book",
-      collections: "id",
-      prefs: "id",
-    });
+  old.version(1).stores({
+    books: "id,hash,last",
+    files: "hash",
+    covers: "id",
+    marks: "id,book",
+    collections: "id",
+    prefs: "id",
+  });
   await old
     .table("books")
     .put({ id: "example", pos: { index: 12 }, collections: ["shelf"] });
@@ -94,4 +92,12 @@ test("version 1 records survive opening version 2", async () => {
   ).toBe(12);
   expect(await next.sessions.count()).toBe(0);
   await next.delete();
+});
+import { pageSample, estimate } from "./pace";
+test("reading pace rejects glances and idle pages, requires five samples and resists outliers", () => {
+  expect(pageSample(200, 60000)).toBe(200);
+  expect(pageSample(50, 8000)).toBe(null);
+  expect(pageSample(300, 150000)).toBe(null);
+  expect(estimate([180, 215])).toBe(null);
+  expect(estimate([190, 180, 610, 200, 195])).toBe(195);
 });

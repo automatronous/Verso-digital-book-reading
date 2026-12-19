@@ -6,12 +6,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { collect, exclusive } from "./db";
-import { create } from "zustand";
+import { report, useApp } from "./messages";
 import "./style.css";
-export const useApp = create<{ error: string }>(() => ({ error: "" }));
-export function report(e: unknown) {
-  useApp.setState({ error: String(e instanceof Error ? e.message : e) });
-}
 window.addEventListener("unhandledrejection", (e) => report(e.reason));
 void exclusive(collect).catch(report);
 const Library = lazy(() => import("./Library")),

@@ -26,7 +26,7 @@ import {
 import { motion } from "motion/react";
 import { brand, type Book } from "./model";
 import { db, initial, preference } from "./db";
-import { report } from "./main";
+import { report } from "./messages";
 import { importBook } from "./services/import";
 import { Edit, Tile } from "./components/Book";
 import { Choose, Icon, Dialog } from "./components/ui";

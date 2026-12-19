@@ -1,8 +1,10 @@
+import { estimate } from "./services/pace";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { Book } from "./model";
 import { db, preference, initial } from "./db";
 import { day } from "./services/activity";
 export default function Stats({ books }: { books: Book[] }) {
+  const pace = estimate(books.flatMap((b) => b.pace ?? []));
   const entries = useLiveQuery(() => db.sessions.toArray()) ?? [];
   const { goal } = useLiveQuery(() => db.prefs.get("global")) ?? initial;
   const ids = new Set(books.map((b) => b.id)),
@@ -50,6 +52,13 @@ export default function Stats({ books }: { books: Book[] }) {
           </div>
         ))}
       </div>
+      <p>
+        {pace
+          ? "Estimated reading speed · " + pace + " words/min"
+          : "Reading speed needs five measured EPUB page turns."}{" "}
+        Uses the median of timed forward turns in paginated text. Skims and idle
+        pages are excluded.
+      </p>
       <label>
         Daily goal in minutes
         <input

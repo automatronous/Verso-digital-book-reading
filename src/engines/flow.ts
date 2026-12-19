@@ -1,3 +1,4 @@
+import { pageSample } from "../services/pace";
 import "foliate-js/view.js";
 import { Overlayer } from "foliate-js/overlayer.js";
 import { epub } from "./epub";
@@ -25,9 +26,7 @@ interface View extends HTMLElement {
     remove: boolean,
   ): Promise<unknown>;
   clearSearch(): void;
-  search(o: {
-    query: string;
-  }): AsyncIterable<{
+  search(o: { query: string }): AsyncIterable<{
     label?: string;
     subitems?: {
       cfi: string;
@@ -80,8 +79,13 @@ export async function open(c: Context): Promise<ReaderEngine> {
       if (
         !(ev.target as Element).closest("a") &&
         !doc.getSelection()?.toString()
-      )
-        c.tap(ev.clientX / (doc.defaultView?.innerWidth || 1));
+      ) {
+        // A paginated iframe spans the whole chapter, including offscreen columns.
+        const frame = doc.defaultView?.frameElement?.getBoundingClientRect();
+        const viewport = c.host.getBoundingClientRect();
+        if (frame && viewport.width)
+          c.tap((ev.clientX + frame.left - viewport.left) / viewport.width);
+      }
     });
     doc.addEventListener("selectionchange", () => {
       const sel = doc.getSelection(),
@@ -160,12 +164,50 @@ export async function open(c: Context): Promise<ReaderEngine> {
       .join("");
     r.setStyles(font + typography(s, "body"));
   }
+  let previous:
+    | { index: number; fraction: number; words: number; start: number }
+    | undefined;
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      previous = undefined;
+    },
+    { signal: c.signal },
+  );
+  let appearance = c.settings;
+  const responsive = matchMedia("(min-width:1150px)");
+  const resize = () => {
+    if (appearance.layout === "Auto") style(appearance);
+  };
+  responsive.addEventListener("change", resize, { signal: c.signal });
   try {
     await v.open(book);
     v.renderer.addEventListener(
       "relocate",
       (e) => {
-        const { fraction, size } = (e as CustomEvent).detail;
+        const { fraction, size, range, index, reason } = (e as CustomEvent)
+          .detail;
+        const now = performance.now();
+        if (
+          previous &&
+          index === previous.index &&
+          fraction > previous.fraction &&
+          reason === "page" &&
+          !document.hidden
+        ) {
+          const rate = pageSample(previous.words, now - previous.start);
+          if (rate) c.sample(rate);
+        }
+        previous = undefined;
+        if (
+          size &&
+          range &&
+          !document.hidden &&
+          appearance.layout !== "Scroll"
+        ) {
+          const words = String(range).trim().split(/\s+/u).length;
+          previous = { index, fraction, words, start: now };
+        }
         sectionProgress = Math.max(
           0,
           Math.min(1, (fraction || 0) + (size || 0)),
@@ -187,7 +229,10 @@ export async function open(c: Context): Promise<ReaderEngine> {
     go: (t) => void v.goTo(t),
     turn: (d) => (d > 0 ? v.next() : v.prev()),
     seek: (f) => v.goToFraction(f),
-    style,
+    style(next) {
+      appearance = next;
+      style(next);
+    },
     annotate(ms) {
       marks.forEach((m) => draw(m, true));
       marks = ms;

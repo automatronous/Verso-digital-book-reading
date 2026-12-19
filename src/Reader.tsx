@@ -24,7 +24,7 @@ import { preference } from "./db";
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { db, original, initial } from "./db";
-import { report } from "./main";
+import { report } from "./messages";
 import type { ReaderEngine, Passage } from "./engines/types";
 import type { Book, Position, Settings } from "./model";
 export default function Reader() {
@@ -73,15 +73,20 @@ export default function Reader() {
   }
   async function save(text = "", note = "Bookmark", color = colors[0]) {
     if (!position) return;
-    await db.marks.add({
-      id: crypto.randomUUID(),
-      book: id!,
-      position: text && passage ? passage.position : position,
-      text,
-      note,
-      color,
-      created: Date.now(),
-      rects: text ? passage?.rects : undefined,
+    const anchor = position;
+    await db.transaction("rw", db.books, db.marks, async () => {
+      if (!(await db.books.get(id!)))
+        throw Error("This book was removed in another tab.");
+      await db.marks.add({
+        id: crypto.randomUUID(),
+        book: id!,
+        position: text && passage ? passage.position : anchor,
+        text,
+        note,
+        color,
+        created: Date.now(),
+        rects: text ? passage?.rects : undefined,
+      });
     });
     select(null);
     if (!text) show("Notebook");
@@ -93,9 +98,25 @@ export default function Reader() {
       settings.animate &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     )
-      host.current?.animate([{ opacity: 0.78 }, { opacity: 1 }], {
-        duration: 150,
-      });
+      host.current?.animate(
+        settings.physical
+          ? [
+              {
+                transformOrigin: dir > 0 ? "left center" : "right center",
+                transform: "perspective(1500px) rotateY(" + dir * 5 + "deg)",
+                filter: "brightness(.93)",
+              },
+              {
+                transformOrigin: dir > 0 ? "left center" : "right center",
+                transform: "perspective(1500px) rotateY(0deg)",
+                filter: "brightness(1)",
+              },
+            ]
+          : [{ opacity: 0.78 }, { opacity: 1 }],
+        {
+          duration: 150,
+        },
+      );
   }
   callback.current = {
     key(e) {
@@ -105,7 +126,8 @@ export default function Reader() {
         e.metaKey ||
         e.ctrlKey ||
         panel ||
-        /INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target as Element)?.tagName)
+        /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName) ||
+        (e.key === " " && /BUTTON|A/.test((e.target as Element)?.tagName))
       )
         return;
       const keys: Record<string, () => void> = {
@@ -184,6 +206,14 @@ export default function Reader() {
         },
         key,
         tap: (n) => callback.current.tap(n),
+        sample(wpm) {
+          void db.books
+            .where("id")
+            .equals(b.id)
+            .modify((item) => {
+              item.pace = [...(item.pace ?? []), wpm].slice(-30);
+            });
+        },
         active,
       });
       if (ac.signal.aborted) return reader.close();
@@ -290,8 +320,11 @@ export default function Reader() {
       )}
       {settings.focus && <div className="focusline" />}
       {pdf && settings.mode === "Reflow" && (
-        <button className="reveal" onClick={() => change({ mode: "Original" })}>
-          Experimental · Original PDF
+        <button
+          className="reveal original"
+          onClick={() => change({ mode: "Original" })}
+        >
+          Experimental · Original PDF ↩
         </button>
       )}
       <footer>

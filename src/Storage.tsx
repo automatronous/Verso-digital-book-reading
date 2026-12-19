@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Dialog, Choose, download } from "./components/ui";
 import { backup, restore } from "./services/backup";
-import { report } from "./main";
+import { report } from "./messages";
 export default function Storage({ close }: { close: () => void }) {
   const [usage, set] = useState(""),
     [busy, wait] = useState(false),

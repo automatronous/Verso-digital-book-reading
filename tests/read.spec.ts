@@ -256,7 +256,11 @@ test("tablet accessibility and quota failure", async ({ page }) => {
     ]),
   ).toEqual([]);
   await page.evaluate(() => {
-    navigator.storage.estimate = async () => ({ quota: 1, usage: 1 });
+    Object.defineProperty(
+      Object.getPrototypeOf(navigator.storage),
+      "estimate",
+      { value: async () => ({ quota: 1, usage: 1 }) },
+    );
   });
   await page
     .locator("input[type=file]")
@@ -415,4 +419,91 @@ test("image-heavy PDF opens, renders and turns pages", async ({ page }) => {
   await page.getByLabel("Next", { exact: true }).click();
   await expect(page.locator(".textLayer").first()).toContainText("Sample 3");
   expect(await page.locator(".sheet canvas").count()).toBe(2);
+});
+test("even spread stops on the last pair and keyboard still works after click", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles((await books(4))[1]);
+  await page.getByText("The Coast").first().click();
+  await expect(page.locator(".textLayer")).toHaveCount(2);
+  await page.getByLabel("Next", { exact: true }).click();
+  await expect(page.locator(".textLayer").first()).toContainText("tide 3");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".textLayer")).toHaveCount(2);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".textLayer").first()).toContainText("tide 1");
+});
+test("EPUB anchor survives OLED, font and viewport changes", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles((await books())[0]);
+  await page.getByText("The Island Journal").first().click();
+  await expect(page.locator("footer")).toContainText("Harbour");
+  await page.waitForTimeout(450);
+  const chapter = page.frames().find((f) => f.url().startsWith("blob:"))!;
+  const visible = () =>
+    chapter.locator("p").evaluateAll((ps) => {
+      const frame = window.frameElement!;
+      const left = frame.getBoundingClientRect().left;
+      const clip = frame.closest("#container")!.getBoundingClientRect();
+      return ps.flatMap((p, i) => {
+        const range = document.createRange();
+        range.selectNodeContents(p);
+        return [...range.getClientRects()].some(
+          (r) =>
+            r.width > 0 &&
+            r.left + left >= clip.left &&
+            r.left + left < clip.right &&
+            r.top < innerHeight &&
+            r.bottom > 0,
+        )
+          ? [i]
+          : [];
+      });
+    });
+  const first = await visible();
+  await page.getByLabel("Next", { exact: true }).click();
+  await page.waitForTimeout(400);
+  const second = await visible();
+  // A paragraph may break across columns, but no paragraph may disappear.
+  const seen = new Set([...first, ...second]);
+  expect(seen.size).toBe(Math.max(...seen) + 1);
+  expect(second[0]).toBeGreaterThanOrEqual(first.at(-1)!);
+
+  await page.screenshot({ path: info.outputPath("spread.png") });
+  const [anchor] = await visible();
+  expect(anchor).toBeGreaterThan(0);
+  await page.getByLabel("Appearance").click();
+  await page.getByLabel("Theme").selectOption("Dark");
+  await expect
+    .poll(() =>
+      chapter
+        .locator("body")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    )
+    .toBe("rgb(34, 38, 41)");
+  await page.getByLabel("Theme").selectOption("OLED");
+  await page.getByLabel(/Font size/).fill("23");
+  await page.getByLabel("Close", { exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(650);
+  await page.screenshot({ path: info.outputPath("oled.png") });
+
+  expect(await visible()).toContain(anchor);
+  expect(
+    await chapter
+      .locator("body")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe("rgb(0, 0, 0)");
+  await page.mouse.click(195, 410);
+  await expect(page.getByLabel("Show controls")).toBeVisible();
+  await page.getByLabel("Show controls").click();
 });

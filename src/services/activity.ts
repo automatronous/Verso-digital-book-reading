@@ -35,7 +35,10 @@ export function activity(book: string, signal: AbortSignal) {
     last = now;
     if (delta) {
       seconds += delta;
-      void db.sessions.put({ book, start, id, seconds });
+      const row = { book, start, id, seconds };
+      void db.transaction("rw", db.books, db.sessions, async () => {
+        if (await db.books.get(book)) await db.sessions.put(row);
+      });
     }
   }
   for (const event of [

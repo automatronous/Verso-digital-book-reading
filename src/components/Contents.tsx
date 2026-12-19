@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Item, ReaderEngine } from "../engines/types";
 import { useUrl } from "./ui";
-import { report } from "../main";
+import { report } from "../messages";
 function Thumb({ engine, i }: { engine: ReaderEngine; i: number }) {
   const [image, set] = useState<Blob | null>();
   const url = useUrl(image);
@@ -10,7 +10,13 @@ function Thumb({ engine, i }: { engine: ReaderEngine; i: number }) {
   }, [engine, i]);
   return (
     <>
-      {url && <img width="90" alt="" src={url} />} {i + 1}
+      {/* Reserve space so asynchronous previews cannot move the Go button. */}
+      <span className="block h-28 w-full max-w-[90px]">
+        {url && (
+          <img className="h-full w-full object-contain" alt="" src={url} />
+        )}
+      </span>
+      {i + 1}
     </>
   );
 }

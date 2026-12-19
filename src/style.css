@@ -724,3 +724,14 @@ input::placeholder {
   color: #65635e;
   opacity: 1;
 }
+.quiet .reveal.original {
+  bottom: 62px;
+}
+.reflow h2 {
+  font-size: 1.35em;
+  margin-block: 1.3em 0.6em;
+}
+.reflow {
+  overflow-wrap: anywhere;
+  width: 100%;
+}

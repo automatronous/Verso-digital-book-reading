@@ -127,7 +127,7 @@ export function Appearance({
       {flow && (
         <>
           {!pdf && check("publisher", "Keep publisher typography")}
-          {!s.publisher && (
+          {(pdf || !s.publisher) && (
             <>
               {choose("font", "Typeface", fonts)}
               {(
@@ -149,7 +149,8 @@ export function Appearance({
       )}
       {check("click", "Tap edges to turn pages")}
       {check("focus", "Focus line")}
-      {check("animate", "Fade on page turn")}
+      {check("animate", "Animate page turns")}
+      {s.animate && check("physical", "Use a physical page tilt")}
     </>
   );
 }

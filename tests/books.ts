@@ -29,7 +29,7 @@ export async function books(pages = 5) {
       html(
         "<h1>" +
           (n === "a" ? "Harbour" : "Arrival") +
-          '</h1><script>parent.hacked=1</script><img src="https://example.invalid/bad"/>' +
+          '</h1><script>parent.hacked=1</script><a href="javascript:void(0)"></a><a href="https://example.invalid/link"></a><iframe src="https://example.invalid/frame"></iframe><img onerror="parent.hacked=1"/><img src="https://example.invalid/bad"/>' +
           "<p>The heron walked across the shallows. Beyond the island, a white sail rose above the waves.</p>".repeat(
             40,
           ),

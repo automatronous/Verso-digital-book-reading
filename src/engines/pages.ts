@@ -120,6 +120,13 @@ export async function open(c: Context): Promise<ReaderEngine> {
           layer.append(box);
         }
   }
+  let pendingOffset = 0;
+  function restoreOffset(i: number) {
+    if (i !== index || scroll() || !pendingOffset) return;
+    host.scrollTop = pendingOffset * host.scrollHeight;
+    pendingOffset = 0;
+    c.move(pos(index));
+  }
   async function mount(i: number) {
     const el = document.createElement("section");
     el.className = "page";
@@ -160,6 +167,7 @@ export async function open(c: Context): Promise<ReaderEngine> {
           p.textContent = line.text;
           el.append(p);
         }
+        restoreOffset(i);
         return;
       }
       const rotation = (page.rotate + s.rotation) % 360,
@@ -207,6 +215,7 @@ export async function open(c: Context): Promise<ReaderEngine> {
       el.append(frame);
       frame.append(layer);
       layer.append(canvas, words);
+      restoreOffset(i);
       task = page.render({
         canvas,
         viewport,
@@ -292,6 +301,7 @@ export async function open(c: Context): Promise<ReaderEngine> {
   }
   function go(target: string | number, offset = 0) {
     index = Math.max(0, Math.min(count - 1, Number(target)));
+    pendingOffset = offset;
     if (!scroll()) clear();
     const base = first.getViewport({
       scale: 1,
@@ -310,10 +320,6 @@ export async function open(c: Context): Promise<ReaderEngine> {
       host.scrollTop = top(index) + offset * (heights.get(index) ?? rowHeight);
     else host.scrollTop = 0;
     refresh();
-    if (offset && !scroll())
-      requestAnimationFrame(
-        () => (host.scrollTop = offset * host.scrollHeight),
-      );
   }
   function layout(offset = 0) {
     clear();
@@ -386,11 +392,17 @@ export async function open(c: Context): Promise<ReaderEngine> {
     toc,
     fixed: false,
     go,
-    turn: (d) => go(index + d * (spread() ? 2 : 1)),
+    turn(d) {
+      const step = spread() ? 2 : 1;
+      const target = index + d * step;
+      if (target >= count || (index === 0 && d < 0)) return;
+      go(Math.max(0, target));
+    },
     seek: (f) => go(Math.round(f * count) - 1),
     style: (next) => {
+      const offset = pos(index).offset;
       s = next;
-      layout();
+      layout(offset);
     },
     annotate: (ms) => {
       marks = ms;
@@ -411,7 +423,7 @@ export async function open(c: Context): Promise<ReaderEngine> {
     },
     async search(q) {
       query = q.toLowerCase();
-      layout();
+      layout(pos(index).offset);
       const results: Item[] = [];
       for (let i = 0; q && i < count && !signal.aborted; i++) {
         const page = await doc.getPage(i + 1),

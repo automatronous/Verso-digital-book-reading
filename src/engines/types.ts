@@ -12,6 +12,7 @@ export interface Context {
   error: (e: unknown) => void;
   key: (e: KeyboardEvent) => void;
   tap: (fraction: number) => void;
+  sample: (wpm: number) => void;
   active: () => void;
 }
 export interface ReaderEngine {
@@ -52,7 +53,7 @@ export function typography(s: Settings, root: string) {
     " :where(p,span,div,h1,h2,h3,h4,li,blockquote){color:inherit!important;background-color:transparent!important}" +
     root +
     " a{color:inherit!important;text-decoration:underline}" +
-    (s.publisher
+    (s.publisher && root === "body"
       ? ""
       : root +
         " ," +
@@ -72,6 +73,10 @@ export function typography(s: Settings, root: string) {
         "!important}" +
         root +
         " :is(strong,b){font-weight:bolder}" +
+        root +
+        " :is(h1,h2,h3,h4){line-height:1.24!important;break-after:avoid;overflow-wrap:anywhere}" +
+        root +
+        " img{max-width:100%;object-fit:contain}" +
         root +
         " p{font-size:1em!important;text-align:" +
         (s.justify ? "justify" : "start") +
