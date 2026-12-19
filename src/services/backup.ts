@@ -1,3 +1,4 @@
+import { getCover, coverRecord } from "../db";
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { db, original, stage, collect, exclusive } from "../db";
 import { manifest } from "../model";
@@ -27,10 +28,10 @@ export function backup(progress: Progress) {
         await zip.add("books/" + b.hash, new BlobReader(data), { level: 0 });
         written.add(b.hash);
       }
-      const cover = await db.covers.get(b.id);
+      const cover = await getCover(b.id);
       if (cover) {
-        snapshot.covers[b.id] = await digest(cover.data);
-        await zip.add("covers/" + b.id, new BlobReader(cover.data), {
+        snapshot.covers[b.id] = await digest(cover);
+        await zip.add("covers/" + b.id, new BlobReader(cover), {
           level: 0,
         });
       }
@@ -91,7 +92,7 @@ export function restore(file: File, replace: boolean, progress: Progress) {
       const existing = new Set(replace ? [] : current.map((b) => b.hash));
       const additions = m.books.filter((b) => !existing.has(b.hash));
       const checked = new Set<string>(),
-        covers: { id: string; data: Blob }[] = [];
+        covers: Awaited<ReturnType<typeof coverRecord>>[] = [];
       for (const b of m.books) {
         progress("Checking " + b.title);
         if (!checked.has(b.hash)) {
@@ -112,7 +113,7 @@ export function restore(file: File, replace: boolean, progress: Progress) {
         }
         if (m.covers[b.id]) {
           const data = await verified("covers/" + b.id, m.covers[b.id]);
-          if (additions.includes(b)) covers.push({ id: b.id, data });
+          if (additions.includes(b)) covers.push(await coverRecord(b.id, data));
         }
       }
       const ids = new Set(additions.map((b) => b.id));

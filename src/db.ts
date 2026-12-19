@@ -10,8 +10,11 @@ import {
 } from "./model";
 export class Library extends Dexie {
   books!: Table<Book, string>;
-  files!: Table<{ hash: string; data?: Blob }, string>;
-  covers!: Table<{ id: string; data: Blob }, string>;
+  files!: Table<{ hash: string; data?: Blob | ArrayBuffer }, string>;
+  covers!: Table<
+    { id: string; data: Blob | ArrayBuffer; type?: string },
+    string
+  >;
   marks!: Table<Mark, string>;
   collections!: Table<z.infer<typeof collection>, string>;
   sessions!: Table<z.infer<typeof session>, string>;
@@ -57,7 +60,9 @@ async function directory() {
 export async function original(hash: string) {
   const row = await db.files.get(hash);
   if (!row) throw Error("Missing file. Restore from a backup.");
-  return row.data ?? (await (await directory()).getFileHandle(hash)).getFile();
+  if (row.data)
+    return row.data instanceof Blob ? row.data : new Blob([row.data]);
+  return (await (await directory()).getFileHandle(hash)).getFile();
 }
 export async function stage(hash: string, data: Blob) {
   if (await db.files.get(hash)) return;
@@ -71,7 +76,13 @@ export async function stage(hash: string, data: Blob) {
     if ((await h.getFile()).size !== data.size) throw Error("Incomplete write");
   } catch (e) {
     if (e instanceof DOMException && e.name === "QuotaExceededError") throw e;
-    await db.files.add({ hash, data });
+    // Some ephemeral WebKit stores reject structured-cloned Blobs.
+    try {
+      await db.files.add({ hash, data });
+    } catch (err) {
+      if (!(err instanceof Error) || err.name !== "UnknownError") throw err;
+      await db.files.add({ hash, data: await data.arrayBuffer() });
+    }
     return;
   }
   await db.files.add({ hash });
@@ -102,4 +113,15 @@ export function removeBook(id: string) {
     });
     await collect();
   });
+}
+
+export async function coverRecord(id: string, blob: Blob) {
+  return { id, type: blob.type, data: await blob.arrayBuffer() };
+}
+export async function getCover(id: string) {
+  const row = await db.covers.get(id);
+  if (row)
+    return row.data instanceof Blob
+      ? row.data
+      : new Blob([row.data], { type: row.type });
 }

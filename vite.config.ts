@@ -4,6 +4,7 @@ import tailwind from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync } from "node:fs";
 const headers = {
+  "X-Frame-Options": "DENY",
   "Content-Security-Policy": readFileSync("public/_headers", "utf8")
     .split("Policy: ")[1]
     .split("\n")[0],

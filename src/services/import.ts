@@ -1,3 +1,4 @@
+import { coverRecord } from "../db";
 import { db, exclusive, stage } from "../db";
 import { book } from "../model";
 import { digest } from "./hash";
@@ -63,10 +64,11 @@ export async function importBook(file: File) {
       status: "Unread",
       collections: [],
     });
+    const cover = m.cover ? await coverRecord(id, m.cover) : null;
     await stage(hash, file);
     await db.transaction("rw", db.books, db.covers, async () => {
       await db.books.add(b);
-      if (m.cover) await db.covers.add({ id, data: m.cover });
+      if (cover) await db.covers.add(cover);
     });
     return b;
   });

@@ -1,3 +1,4 @@
+import { getCover, coverRecord } from "../db";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -6,8 +7,8 @@ import type { Book } from "../model";
 import { Icon, Dialog, download, useUrl, Choose } from "./ui";
 import { Ellipsis, Heart, Download, Trash2 } from "lucide-react";
 function Cover({ book: b }: { book: Book }) {
-  const blob = useLiveQuery(() => db.covers.get(b.id), [b.id]);
-  const url = useUrl(blob?.data);
+  const blob = useLiveQuery(() => getCover(b.id), [b.id]);
+  const url = useUrl(blob);
   const [failed, fail] = useState("");
   return (
     <div
@@ -78,6 +79,7 @@ export function Edit({ b, close }: { b: Book; close: () => void }) {
         className="stack"
         onSubmit={async (e) => {
           e.preventDefault();
+          const record = cover ? await coverRecord(b.id, cover) : null;
           await db.transaction("rw", db.books, db.covers, async () => {
             await db.books.update(b.id, {
               title: data.title,
@@ -87,7 +89,7 @@ export function Edit({ b, close }: { b: Book; close: () => void }) {
               collections: data.collections,
               ...(data.status === "Unread" ? { pos: undefined, last: 0 } : {}),
             });
-            if (cover) await db.covers.put({ id: b.id, data: cover });
+            if (record) await db.covers.put(record);
           });
           close();
         }}

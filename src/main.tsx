@@ -1,4 +1,5 @@
 import { brand } from "./brand";
+if (window.top !== window.self) throw Error("Framing Verso is forbidden");
 document.title = brand;
 import { Boundary } from "./components/Boundary";
 import { createRoot } from "react-dom/client";

@@ -110,18 +110,47 @@ test("library recovery, collection, duplicate and replace", async ({
   page.once("dialog", (d) => d.accept());
   await page.getByText("Delete", { exact: true }).click();
   await expect(page.locator(".tile")).toHaveCount(0);
-  expect(
-    await page.evaluate(async () => {
-      const dir = await (
-        await navigator.storage.getDirectory()
-      ).getDirectoryHandle("verso");
-      return (
-        await (dir as unknown as { keys(): AsyncIterator<string> })
-          .keys()
-          .next()
-      ).done;
-    }),
-  ).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const req = indexedDB.open("verso");
+            req.onsuccess = () => {
+              const read = req.result
+                .transaction("files")
+                .objectStore("files")
+                .count();
+              read.onsuccess = () => {
+                resolve(read.result);
+                req.result.close();
+              };
+            };
+            req.onerror = () => reject(req.error);
+          }),
+      ),
+    )
+    .toBe(0);
+  if (
+    await page.evaluate(() =>
+      navigator.storage.getDirectory().then(
+        () => true,
+        () => false,
+      ),
+    )
+  )
+    expect(
+      await page.evaluate(async () => {
+        const dir = await (
+          await navigator.storage.getDirectory()
+        ).getDirectoryHandle("verso");
+        return (
+          await (dir as unknown as { keys(): AsyncIterator<string> })
+            .keys()
+            .next()
+        ).done;
+      }),
+    ).toBe(true);
   await page.getByText("Settings & backup").click();
   await page.getByLabel("Restore mode").selectOption("Replace");
   page.once("dialog", (d) => d.accept());
@@ -214,10 +243,18 @@ test("tablet accessibility and quota failure", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1024 });
   await page.goto("/");
   await page.getByText("Your library awaits").waitFor();
+  await page.locator(".empty").evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished));
+  });
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
-  expect(result.violations.map((v) => v.id)).toEqual([]);
+  expect(
+    result.violations.map((v) => [
+      v.id,
+      v.nodes.map((n) => [n.target, n.failureSummary]),
+    ]),
+  ).toEqual([]);
   await page.evaluate(() => {
     navigator.storage.estimate = async () => ({ quota: 1, usage: 1 });
   });
@@ -236,30 +273,38 @@ test("offline cold navigation, interrupted writes, lookup and notes", async ({
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   const key = "b".repeat(64);
-  await page.evaluate(async (key) => {
-    const dir = await (
-      await navigator.storage.getDirectory()
-    ).getDirectoryHandle("verso", { create: true });
-    await dir.getFileHandle(key, { create: true });
-  }, key);
+  const opfs = await page.evaluate(() =>
+    navigator.storage.getDirectory().then(
+      () => true,
+      () => false,
+    ),
+  );
+  if (opfs)
+    await page.evaluate(async (key) => {
+      const dir = await (
+        await navigator.storage.getDirectory()
+      ).getDirectoryHandle("verso", { create: true });
+      await dir.getFileHandle(key, { create: true });
+    }, key);
   await context.setOffline(true);
   const offline = await context.newPage();
   await page.close();
   await offline.goto("/");
   await offline.getByText("Your library awaits").waitFor();
-  await expect
-    .poll(() =>
-      offline.evaluate(async (key) => {
-        const dir = await (
-          await navigator.storage.getDirectory()
-        ).getDirectoryHandle("verso");
-        return dir.getFileHandle(key).then(
-          () => true,
-          () => false,
-        );
-      }, key),
-    )
-    .toBe(false);
+  if (opfs)
+    await expect
+      .poll(() =>
+        offline.evaluate(async (key) => {
+          const dir = await (
+            await navigator.storage.getDirectory()
+          ).getDirectoryHandle("verso");
+          return dir.getFileHandle(key).then(
+            () => true,
+            () => false,
+          );
+        }, key),
+      )
+      .toBe(false);
   await offline
     .locator("input[type=file]")
     .first()

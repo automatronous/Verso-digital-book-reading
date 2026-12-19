@@ -720,3 +720,7 @@ footer input {
     padding: 6px;
   }
 }
+input::placeholder {
+  color: #65635e;
+  opacity: 1;
+}
